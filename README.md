@@ -2,6 +2,8 @@
 
 Predicting the net hourly electrical energy output of a combined cycle power plant from ambient sensor readings, and serving the best-performing model through a FastAPI `/predict` endpoint.
 
+**GitHub Repository:** https://github.com/abdi-bashiir/power-plant-prediction-api
+
 ---
 
 ## Project Description
