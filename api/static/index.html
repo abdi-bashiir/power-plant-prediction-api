@@ -3,360 +3,199 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CCPP-01 — Power Output Forecaster</title>
+<title>CCPP Forecaster</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%232f6fed'/%3E%3Cstop offset='100%25' stop-color='%2317b8a6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='22' fill='url(%23g)'/%3E%3Ctext x='50' y='68' font-size='55' text-anchor='middle' fill='white'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #1a1d21;
-    --panel: #22262b;
-    --panel-raised: #282d33;
-    --line: #363c43;
-    --amber: #e8a33d;
-    --amber-dim: #8a6427;
-    --cyan: #52c7c2;
-    --cyan-dim: #2f6f6c;
-    --text: #ece9e3;
-    --text-muted: #8b939b;
-    --danger: #d8624f;
+    --bg: #f4f6f8; --card: #ffffff; --border: #e5e9ee;
+    --text: #1c2733; --text-muted: #7c8a9a;
+    --blue: #2f6fed; --blue-soft: #eaf1ff;
+    --teal: #17b8a6; --teal-soft: #e6f9f6;
+    --shadow: 0 1px 2px rgba(16,24,40,0.04), 0 4px 12px rgba(16,24,40,0.05);
+    --ring-track: #eef1f4;
+    --error-bg: #fdeceb; --error-border: #f2b8b5; --error-text: #b3261e;
+    --offline-bg: #fdeceb; --offline-text: #d64545;
+    --pending-bg: #fdf6e3; --pending-text: #b8860b;
+    color-scheme: light;
   }
-
+  html[data-theme="dark"] {
+    --bg: #0f1620; --card: #161f2c; --border: #26313f;
+    --text: #e7ecf2; --text-muted: #8a96a5;
+    --blue: #5b8cff; --blue-soft: #1c2942;
+    --teal: #2ad4bd; --teal-soft: #123832;
+    --shadow: 0 1px 2px rgba(0,0,0,0.25), 0 8px 24px rgba(0,0,0,0.35);
+    --ring-track: #212b38;
+    --error-bg: #2c1618; --error-border: #5c2a2c; --error-text: #ff9a94;
+    --offline-bg: #2c1618; --offline-text: #ff6b6b;
+    --pending-bg: #2f2712; --pending-text: #e0b64d;
+    color-scheme: dark;
+  }
   * { box-sizing: border-box; }
-
   body {
-    margin: 0;
-    background: var(--bg);
-    background-image:
-      radial-gradient(circle at 15% 10%, rgba(232,163,61,0.05), transparent 40%),
-      radial-gradient(circle at 85% 90%, rgba(82,199,194,0.05), transparent 40%);
-    color: var(--text);
-    font-family: 'IBM Plex Sans', sans-serif;
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 32px 16px;
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'Inter', sans-serif; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center; padding: 32px 16px;
+    transition: background 0.25s ease, color 0.25s ease;
   }
+  .app { width: 100%; max-width: 960px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-icon { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, var(--blue), var(--teal)); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .brand-name { font-weight: 700; font-size: 16px; }
+  .brand-sub { font-size: 12px; color: var(--text-muted); }
+  .pill { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--teal); background: var(--teal-soft); padding: 5px 11px; border-radius: 20px; font-weight: 600; }
+  .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); }
+  .pill.offline { color: var(--offline-text); background: var(--offline-bg); }
+  .pill.offline .pill-dot { background: var(--offline-text); }
+  .pill.pending { color: var(--pending-text); background: var(--pending-bg); }
+  .pill.pending .pill-dot { background: var(--pending-text); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
 
-  .rig {
-    width: 100%;
-    max-width: 980px;
+  .theme-toggle {
+    display: flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--border); background: var(--card);
+    cursor: pointer; font-size: 15px; margin-left: 10px;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
   }
+  .theme-toggle:hover { border-color: var(--blue); transform: rotate(12deg); }
+  .topbar-right { display: flex; align-items: center; }
 
-  .header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--line);
-  }
+  .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
 
-  .header-left { display: flex; align-items: baseline; gap: 12px; }
-
-  .unit-tag {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
-    letter-spacing: 0.12em;
-    color: var(--amber);
-    border: 1px solid var(--amber-dim);
-    padding: 3px 8px;
-    border-radius: 3px;
-  }
-
-  h1 {
-    font-size: 20px;
-    font-weight: 600;
-    margin: 0;
-    letter-spacing: 0.01em;
-  }
-
-  .status-line {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
-    color: var(--text-muted);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--cyan);
-    box-shadow: 0 0 6px var(--cyan);
-  }
-
-  .status-dot.offline { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
-  .status-dot.pending { background: var(--amber); box-shadow: 0 0 6px var(--amber); animation: pulse 1s infinite; }
-
-  @keyframes pulse { 50% { opacity: 0.35; } }
-
-  .deck {
-    display: grid;
-    grid-template-columns: 1.05fr 1fr;
-    gap: 1px;
-    background: var(--line);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    overflow: hidden;
-  }
-
-  @media (max-width: 760px) {
-    .deck { grid-template-columns: 1fr; }
-  }
-
-  .panel {
-    background: var(--panel);
-    padding: 28px;
-  }
-
-  .panel-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    margin-bottom: 20px;
-    display: flex;
-    justify-content: space-between;
-  }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 26px; box-shadow: var(--shadow); transition: background 0.25s ease, border-color 0.25s ease; }
+  .card-title { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 20px; }
 
   .field { margin-bottom: 20px; }
+  .field-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .field-label { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 500; }
+  .field-emoji { font-size: 16px; }
+  .field-val { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: var(--blue); background: var(--blue-soft); padding: 2px 8px; border-radius: 6px; }
 
-  .field-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 8px;
-  }
+  input[type="range"] { width: 100%; -webkit-appearance: none; height: 5px; background: var(--border); border-radius: 3px; outline: none; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 3px solid var(--blue); cursor: pointer; box-shadow: 0 1px 4px rgba(47,111,237,0.4); margin-top: -6px; }
+  input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border-radius: 50%; background: #fff; border: 3px solid var(--blue); cursor: pointer; }
 
-  label {
-    font-size: 13px;
-    color: var(--text);
-    font-weight: 500;
-  }
+  .translate-row { display: flex; justify-content: flex-end; margin-top: 7px; }
+  .translate-btn { font-size: 10.5px; font-weight: 600; color: var(--text-muted); background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; cursor: pointer; transition: all 0.15s ease; }
+  .translate-btn:hover { color: var(--blue); border-color: var(--blue); }
+  .translate-btn.active { color: #fff; background: var(--blue); border-color: var(--blue); }
+  .somali-label { font-size: 11.5px; color: var(--text-muted); text-align: right; margin-top: 4px; max-height: 0; overflow: hidden; opacity: 0; transition: all 0.25s ease; }
+  .somali-label.show { max-height: 30px; opacity: 1; margin-top: 5px; }
 
-  .field-meta {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    color: var(--text-muted);
-  }
-
-  .field-value {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
-    color: var(--cyan);
-    min-width: 56px;
-    text-align: right;
-  }
-
-  input[type="range"] {
-    width: 100%;
-    -webkit-appearance: none;
-    height: 3px;
-    background: var(--line);
-    border-radius: 2px;
-    outline: none;
-  }
-
-  input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
-    background: var(--panel-raised);
-    border: 2px solid var(--amber);
-    cursor: pointer;
-    margin-top: -6px;
-  }
-
-  input[type="range"]::-moz-range-thumb {
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    background: var(--panel-raised);
-    border: 2px solid var(--amber);
-    cursor: pointer;
-  }
-
-  .run-btn {
-    width: 100%;
-    margin-top: 8px;
-    padding: 13px;
-    background: var(--amber);
-    color: #221a0d;
-    border: none;
-    border-radius: 4px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: background 0.15s ease, transform 0.05s ease;
-  }
-
-  .run-btn:hover { background: #f0b25a; }
+  .run-btn { width: 100%; margin-top: 6px; padding: 14px; background: var(--blue); color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(47,111,237,0.3); transition: background 0.15s ease, transform 0.05s ease; }
+  .run-btn:hover { background: #2158c9; }
   .run-btn:active { transform: scale(0.99); }
-  .run-btn:disabled { background: var(--amber-dim); cursor: wait; }
+  .run-btn:disabled { background: #a9c1f2; cursor: wait; box-shadow: none; }
 
-  /* --- Output panel / gauge --- */
+  .result-card { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .ring-wrap { position: relative; width: 190px; height: 190px; margin-bottom: 6px; }
+  .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring-num { font-family: 'JetBrains Mono', monospace; font-size: 34px; font-weight: 700; color: var(--text); }
+  .ring-unit { font-size: 13px; color: var(--blue); font-weight: 600; }
+  .result-caption { font-size: 12px; color: var(--text-muted); margin-top: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .model-tag { margin-top: 18px; font-size: 11.5px; color: var(--text-muted); background: var(--bg); border-radius: 20px; padding: 6px 14px; transition: background 0.25s ease; }
 
-  .panel.readout {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: var(--panel-raised);
-  }
-
-  .gauge-wrap { width: 100%; max-width: 300px; }
-
-  .gauge-value {
-    font-family: 'JetBrains Mono', monospace;
-    text-align: center;
-    margin-top: 6px;
-  }
-
-  .gauge-value .num {
-    font-size: 40px;
-    font-weight: 700;
-    color: var(--text);
-    letter-spacing: -0.01em;
-  }
-
-  .gauge-value .unit {
-    font-size: 15px;
-    color: var(--amber);
-    margin-left: 6px;
-  }
-
-  .gauge-value .caption {
-    font-size: 11px;
-    color: var(--text-muted);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    margin-top: 6px;
-  }
-
-  .needle {
-    transform-origin: 150px 150px;
-    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .error-box {
-    margin-top: 16px;
-    padding: 10px 14px;
-    background: rgba(216, 98, 79, 0.1);
-    border: 1px solid var(--danger);
-    border-radius: 4px;
-    font-size: 12px;
-    color: var(--danger);
-    display: none;
-    text-align: center;
-  }
-
-  .footer-note {
-    margin-top: 16px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    color: var(--text-muted);
-    text-align: center;
-    line-height: 1.6;
-  }
+  .error-box { margin-top: 14px; padding: 10px 14px; background: var(--error-bg); border: 1px solid var(--error-border); border-radius: 8px; font-size: 12px; color: var(--error-text); display: none; text-align: center; transition: background 0.25s ease, border-color 0.25s ease; }
 </style>
 </head>
 <body>
 
-<div class="rig">
-  <div class="header">
-    <div class="header-left">
-      <span class="unit-tag">CCPP-01</span>
-      <h1>Combined Cycle Output Forecaster</h1>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-icon">⚡</div>
+      <div>
+        <div class="brand-name">CCPP Forecaster</div>
+        <div class="brand-sub">Combined Cycle Power Output Predictor</div>
+      </div>
     </div>
-    <div class="status-line">
-      <span class="status-dot" id="statusDot"></span>
-      <span id="statusText">model ready</span>
+    <div class="topbar-right">
+      <div class="pill" id="statusPill"><span class="pill-dot"></span><span id="statusText">Model Ready</span></div>
+      <button class="theme-toggle" id="themeToggle" title="Switch dark/light mode" aria-label="Switch dark/light mode">🌙</button>
     </div>
   </div>
 
-  <div class="deck">
-    <!-- INPUT PANEL -->
-    <div class="panel">
-      <div class="panel-label"><span>Ambient Readings</span><span>Input</span></div>
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">Sensor Inputs</div>
 
       <div class="field">
-        <div class="field-row">
-          <label for="AT">Ambient Temperature</label>
-          <span class="field-value" id="AT_val">23.5 °C</span>
+        <div class="field-top">
+          <span class="field-label"><span class="field-emoji">🌡️</span> Ambient Temperature (°C)</span>
+          <span class="field-val" id="AT_val">23.5 °C</span>
         </div>
         <input type="range" id="AT" min="1" max="40" step="0.1" value="23.5">
+        <div class="translate-row"><button class="translate-btn" data-target="AT">SO</button></div>
+        <div class="somali-label" id="AT_so">Heerkulka Hawada</div>
       </div>
 
       <div class="field">
-        <div class="field-row">
-          <label for="AP">Ambient Pressure</label>
-          <span class="field-value" id="AP_val">1012.3 mbar</span>
+        <div class="field-top">
+          <span class="field-label"><span class="field-emoji">🌬️</span> Ambient Pressure (mbar)</span>
+          <span class="field-val" id="AP_val">1012.3 mbar</span>
         </div>
         <input type="range" id="AP" min="985" max="1035" step="0.1" value="1012.3">
+        <div class="translate-row"><button class="translate-btn" data-target="AP">SO</button></div>
+        <div class="somali-label" id="AP_so">Cadaadiska Hawada</div>
       </div>
 
       <div class="field">
-        <div class="field-row">
-          <label for="RH">Relative Humidity</label>
-          <span class="field-value" id="RH_val">65.0 %</span>
+        <div class="field-top">
+          <span class="field-label"><span class="field-emoji">💧</span> Relative Humidity (%)</span>
+          <span class="field-val" id="RH_val">65.0 %</span>
         </div>
         <input type="range" id="RH" min="25" max="100" step="0.1" value="65.0">
+        <div class="translate-row"><button class="translate-btn" data-target="RH">SO</button></div>
+        <div class="somali-label" id="RH_so">Qoyaanka Hawada</div>
       </div>
 
       <div class="field">
-        <div class="field-row">
-          <label for="V">Exhaust Vacuum</label>
-          <span class="field-value" id="V_val">45.8 cm Hg</span>
+        <div class="field-top">
+          <span class="field-label"><span class="field-emoji">🌫️</span> Exhaust Vacuum (cm Hg)</span>
+          <span class="field-val" id="V_val">45.8 cm Hg</span>
         </div>
         <input type="range" id="V" min="25" max="82" step="0.1" value="45.8">
+        <div class="translate-row"><button class="translate-btn" data-target="V">SO</button></div>
+        <div class="somali-label" id="V_so">Fudeenta Uumiga (Vacuum)</div>
       </div>
 
       <button class="run-btn" id="runBtn">Run Prediction</button>
       <div class="error-box" id="errorBox"></div>
     </div>
 
-    <!-- OUTPUT PANEL -->
-    <div class="panel readout">
-      <div class="panel-label" style="width:100%; max-width:300px;"><span>Predicted Output</span><span>PE</span></div>
-
-      <div class="gauge-wrap">
-        <svg viewBox="0 0 300 175" width="100%">
-          <!-- Track -->
-          <path d="M 30 150 A 120 120 0 0 1 270 150" fill="none" stroke="#363c43" stroke-width="14" stroke-linecap="round"/>
-          <!-- Active band (typical CCPP range) -->
-          <path d="M 30 150 A 120 120 0 0 1 270 150" fill="none" stroke="#2f6f6c" stroke-width="14" stroke-linecap="round" stroke-dasharray="180 377" opacity="0.55"/>
-          <!-- Ticks -->
-          <g id="ticks" font-family="JetBrains Mono" font-size="9" fill="#8b939b"></g>
-          <!-- Needle -->
-          <g class="needle" id="needle">
-            <line x1="150" y1="150" x2="150" y2="42" stroke="#e8a33d" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="150" cy="150" r="7" fill="#e8a33d"/>
-            <circle cx="150" cy="150" r="3" fill="#1a1d21"/>
-          </g>
+    <div class="card result-card">
+      <div class="card-title" style="align-self:flex-start;">Predicted Output</div>
+      <div class="ring-wrap">
+        <svg width="190" height="190" viewBox="0 0 190 190">
+          <circle cx="95" cy="95" r="82" fill="none" stroke="var(--ring-track)" stroke-width="14"/>
+          <circle id="progressRing" cx="95" cy="95" r="82" fill="none" stroke="url(#grad)" stroke-width="14"
+                  stroke-linecap="round" stroke-dasharray="515.2" stroke-dashoffset="515.2"
+                  transform="rotate(-90 95 95)" style="transition: stroke-dashoffset 0.9s cubic-bezier(0.22,1,0.36,1);"/>
+          <defs>
+            <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#2f6fed"/>
+              <stop offset="100%" stop-color="#17b8a6"/>
+            </linearGradient>
+          </defs>
         </svg>
+        <div class="ring-center">
+          <div class="ring-num" id="predValue">—</div>
+          <div class="ring-unit">MW</div>
+        </div>
       </div>
-
-      <div class="gauge-value">
-        <span class="num" id="predValue">—</span><span class="unit">MW</span>
-        <div class="caption">Net Hourly Electrical Output</div>
-      </div>
-
-      <div class="footer-note">Random Forest Regressor · R² 0.963 · trained on UCI CCPP dataset</div>
+      <div class="result-caption">Net Hourly Electrical Output</div>
+      <div class="model-tag">Random Forest · R² 0.963</div>
     </div>
   </div>
 </div>
 
 <script>
   const GAUGE_MIN = 400, GAUGE_MAX = 500;
-
+  const CIRCUMFERENCE = 515.2;
   const fields = ["AT", "AP", "RH", "V"];
   const units = { AT: "°C", AP: "mbar", RH: "%", V: "cm Hg" };
 
@@ -368,42 +207,31 @@
     });
   });
 
-  // Draw gauge tick marks (400 -> 500, every 20 MW), sweeping -90deg to +90deg
-  const ticksGroup = document.getElementById("ticks");
-  const cx = 150, cy = 150, r = 138;
-  for (let v = GAUGE_MIN; v <= GAUGE_MAX; v += 20) {
-    const pct = (v - GAUGE_MIN) / (GAUGE_MAX - GAUGE_MIN);
-    const angle = -180 + pct * 180; // degrees, 0 = pointing right in math terms
-    const rad = (angle * Math.PI) / 180;
-    const x = cx + r * Math.cos(rad);
-    const y = cy + r * Math.sin(rad);
-    const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    t.setAttribute("x", x);
-    t.setAttribute("y", y + 3);
-    t.setAttribute("text-anchor", "middle");
-    t.textContent = v;
-    ticksGroup.appendChild(t);
-  }
+  document.querySelectorAll(".translate-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.dataset.target + "_so");
+      const isShowing = target.classList.toggle("show");
+      btn.classList.toggle("active", isShowing);
+    });
+  });
 
-  function setNeedle(value) {
+  function setRing(value) {
     const clamped = Math.max(GAUGE_MIN, Math.min(GAUGE_MAX, value));
     const pct = (clamped - GAUGE_MIN) / (GAUGE_MAX - GAUGE_MIN);
-    const deg = -90 + pct * 180; // -90deg (min) to +90deg (max)
-    document.getElementById("needle").style.transform = `rotate(${deg}deg)`;
+    const offset = CIRCUMFERENCE * (1 - pct);
+    document.getElementById("progressRing").style.strokeDashoffset = offset;
   }
 
   const runBtn = document.getElementById("runBtn");
   const predValue = document.getElementById("predValue");
   const errorBox = document.getElementById("errorBox");
-  const statusDot = document.getElementById("statusDot");
+  const statusPill = document.getElementById("statusPill");
   const statusText = document.getElementById("statusText");
 
   runBtn.addEventListener("click", async () => {
     errorBox.style.display = "none";
-    runBtn.disabled = true;
-    runBtn.textContent = "Computing…";
-    statusDot.className = "status-dot pending";
-    statusText.textContent = "running inference";
+    runBtn.disabled = true; runBtn.textContent = "Computing…";
+    statusPill.className = "pill pending"; statusText.textContent = "Running Inference";
 
     const payload = {
       AT: parseFloat(document.getElementById("AT").value),
@@ -413,34 +241,48 @@
     };
 
     try {
-      const res = await fetch("/predict", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
+      const res = await fetch("/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       if (!res.ok) throw new Error(`Server responded ${res.status}`);
-
       const data = await res.json();
       const value = data.predicted_power_output_mw;
-
       predValue.textContent = value.toFixed(2);
-      setNeedle(value);
-      statusDot.className = "status-dot";
-      statusText.textContent = "model ready";
+      setRing(value);
+      statusPill.className = "pill"; statusText.textContent = "Model Ready";
     } catch (err) {
       errorBox.textContent = "Prediction failed — check that the API server is running.";
       errorBox.style.display = "block";
-      statusDot.className = "status-dot offline";
-      statusText.textContent = "connection error";
+      statusPill.className = "pill offline"; statusText.textContent = "Connection Error";
     } finally {
-      runBtn.disabled = false;
-      runBtn.textContent = "Run Prediction";
+      runBtn.disabled = false; runBtn.textContent = "Run Prediction";
     }
   });
 
-  setNeedle(452); // neutral starting position
-</script>
+  setRing(452);
 
+  // --- Dark mode toggle ---
+  const themeToggle = document.getElementById("themeToggle");
+  const htmlEl = document.documentElement;
+
+  function applyTheme(theme) {
+    if (theme === "dark") {
+      htmlEl.setAttribute("data-theme", "dark");
+      themeToggle.textContent = "☀️";
+    } else {
+      htmlEl.removeAttribute("data-theme");
+      themeToggle.textContent = "🌙";
+    }
+  }
+
+  const savedTheme = localStorage.getItem("ccpp-theme") ||
+    (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  applyTheme(savedTheme);
+
+  themeToggle.addEventListener("click", () => {
+    const isDark = htmlEl.getAttribute("data-theme") === "dark";
+    const next = isDark ? "light" : "dark";
+    applyTheme(next);
+    localStorage.setItem("ccpp-theme", next);
+  });
+</script>
 </body>
 </html>
